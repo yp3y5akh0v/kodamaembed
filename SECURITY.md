@@ -25,7 +25,8 @@ is investigated and fixed.
 
 | Version | Supported |
 |---------|-----------|
-| 0.1.x   | Yes       |
+| 0.2.x   | Yes       |
+| < 0.2.0 | No        |
 
 Upgrade to the latest release before reporting an issue in an older version.
 

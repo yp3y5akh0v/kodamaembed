@@ -6,11 +6,11 @@
     "files": [
       {
         "file": "Cargo.lock",
-        "sha256": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e"
+        "sha256": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97"
       },
       {
         "file": "Cargo.toml",
-        "sha256": "45dbdc21da7e8758c453adf9c182cb758072252a5df7949bf0b2bff25bc981c1"
+        "sha256": "7cd2145db1c4eb5513cbf4cce3e7f67b3461b36bd58d1ad3c85f5a1dc0170f5d"
       },
       {
         "file": "crates/kodamaembed-cpu/Cargo.toml",
@@ -50,7 +50,7 @@
       },
       {
         "file": "crates/kodamaembed-cpu/src/encoder.rs",
-        "sha256": "f183685271221c25d176b1ec6f3d24e8cb502b7122a118ea94cf4dd6d2d83495"
+        "sha256": "9fb096a67c482788446dfdee82c41cbe4da4f91c97c70eafde25a153df7fd3cc"
       },
       {
         "file": "crates/kodamaembed-cpu/src/encoder/centered_tests.rs",
@@ -358,7 +358,7 @@
       },
       {
         "file": "crates/kodamaembed-model/src/lib.rs",
-        "sha256": "a1b768912c20795c67bd9ff7c857c3add321cc37bb817a10fe212f2f0649baca"
+        "sha256": "1927996e297968df74f2e1ee8238c03b4d09baf0a3e02237eb6b538e64629bbf"
       },
       {
         "file": "crates/kodamaembed-model/src/reference.rs",
@@ -678,7 +678,7 @@
       },
       {
         "file": "crates/kodamaembed/src/artifact_io.rs",
-        "sha256": "49fc5799ddb06c3c51afc73eff5ae403daf215944aa4718ebdf9fb534444e660"
+        "sha256": "daeba599e0c2ae950078ee2058cfef5adf98b46a2600475031291b4d343de605"
       },
       {
         "file": "crates/kodamaembed/src/bert_wordpiece.rs",
@@ -710,11 +710,11 @@
       },
       {
         "file": "crates/kodamaembed/src/lib.rs",
-        "sha256": "cfb3b2c49c39bdc0de9d76344c7ee2924676b0ecd04bc0fa5b051ca6419b3c1c"
+        "sha256": "737aa1f9a155c7d37aabcca3564990e2bf9ab4e3ee84fe937231d9068c2bf87a"
       },
       {
         "file": "crates/kodamaembed/src/lib_tests.rs",
-        "sha256": "afabe99ecf648752d57aa4b8edb77989ca243d445ce5d092e4d28d38c77d650f"
+        "sha256": "0823b5c9f6d64bed9f499c416da026a1d71afad88915a87b685703ee3e7600ec"
       },
       {
         "file": "crates/kodamaembed/src/precision_scope.rs",
@@ -845,7 +845,7 @@
         "sha256": "a7b3c7f78d4015a08d1e61dcf1788415782f457d3b565a9ebf0aae324809f99f"
       }
     ],
-    "files_sha256": "fae71c3ada44427b4305dfcb75f4ead979f8d50b69fec8144cbb264091728f21"
+    "files_sha256": "51040d98a02cd5c5eec74ce30e7fac45f60cc9e1b0c9d1d81d845d8525b1c5a8"
   },
   "rotations": [
     {
@@ -931,7 +931,7 @@
         "process_helper": "2287ee9c934f4cc72112d30f30f9bc5ac399d82ab20d8a0161ebf77a71869114",
         "telemetry_helper": "541c5628e69bc72de230af0c29981c6c93e8251cb8bf6ca4ba59a06653a9906f",
         "system_helper": "bf4bfb15ed9b1c8de511097311dd6e7440b180b72e8b25dac041d916ca4e1cce",
-        "cargo_lock": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e",
+        "cargo_lock": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97",
         "rust_toolchain": "5e7517b95a2b4e810124f84091dd4a6e3f2192523fcac7b6d52abc7fc6aff91d",
         "cases": "ae845bbd2949a8ab5ed4289b8d4a7c32d13f3a13694121061d08ea393086ba30",
         "python_executable": "e314bd43fc9c17769c3bd276ca7aafa1462af1b2364a7c908a6cf82e60a92281",
@@ -1053,7 +1053,7 @@
         "process_helper": "2287ee9c934f4cc72112d30f30f9bc5ac399d82ab20d8a0161ebf77a71869114",
         "telemetry_helper": "541c5628e69bc72de230af0c29981c6c93e8251cb8bf6ca4ba59a06653a9906f",
         "system_helper": "bf4bfb15ed9b1c8de511097311dd6e7440b180b72e8b25dac041d916ca4e1cce",
-        "cargo_lock": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e",
+        "cargo_lock": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97",
         "rust_toolchain": "5e7517b95a2b4e810124f84091dd4a6e3f2192523fcac7b6d52abc7fc6aff91d",
         "cases": "ae845bbd2949a8ab5ed4289b8d4a7c32d13f3a13694121061d08ea393086ba30",
         "python_executable": "e314bd43fc9c17769c3bd276ca7aafa1462af1b2364a7c908a6cf82e60a92281",
@@ -152405,7 +152405,7 @@
         "telemetry_helper": "541c5628e69bc72de230af0c29981c6c93e8251cb8bf6ca4ba59a06653a9906f",
         "system_helper": "bf4bfb15ed9b1c8de511097311dd6e7440b180b72e8b25dac041d916ca4e1cce",
         "matched_helper": "4950e81e813c5bbe26d834d2bb3705b8e440b16ae63bb9a73905ef003edb88c1",
-        "cargo_lock": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e",
+        "cargo_lock": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97",
         "rust_toolchain": "5e7517b95a2b4e810124f84091dd4a6e3f2192523fcac7b6d52abc7fc6aff91d",
         "cases": "7a0adcc963feebdd8095d54fbafd6f7cd6e20adffbb5663256678fa2e645aac1",
         "python_executable": "e314bd43fc9c17769c3bd276ca7aafa1462af1b2364a7c908a6cf82e60a92281",
@@ -152500,7 +152500,7 @@
         "telemetry_helper": "541c5628e69bc72de230af0c29981c6c93e8251cb8bf6ca4ba59a06653a9906f",
         "system_helper": "bf4bfb15ed9b1c8de511097311dd6e7440b180b72e8b25dac041d916ca4e1cce",
         "matched_helper": "4950e81e813c5bbe26d834d2bb3705b8e440b16ae63bb9a73905ef003edb88c1",
-        "cargo_lock": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e",
+        "cargo_lock": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97",
         "rust_toolchain": "5e7517b95a2b4e810124f84091dd4a6e3f2192523fcac7b6d52abc7fc6aff91d",
         "cases": "7a0adcc963feebdd8095d54fbafd6f7cd6e20adffbb5663256678fa2e645aac1",
         "python_executable": "e314bd43fc9c17769c3bd276ca7aafa1462af1b2364a7c908a6cf82e60a92281",
@@ -332600,7 +332600,7 @@
         "telemetry_helper": "541c5628e69bc72de230af0c29981c6c93e8251cb8bf6ca4ba59a06653a9906f",
         "system_helper": "bf4bfb15ed9b1c8de511097311dd6e7440b180b72e8b25dac041d916ca4e1cce",
         "matched_helper": "4950e81e813c5bbe26d834d2bb3705b8e440b16ae63bb9a73905ef003edb88c1",
-        "cargo_lock": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e",
+        "cargo_lock": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97",
         "rust_toolchain": "5e7517b95a2b4e810124f84091dd4a6e3f2192523fcac7b6d52abc7fc6aff91d",
         "cases": "7a0adcc963feebdd8095d54fbafd6f7cd6e20adffbb5663256678fa2e645aac1",
         "python_executable": "e314bd43fc9c17769c3bd276ca7aafa1462af1b2364a7c908a6cf82e60a92281",
@@ -332672,7 +332672,7 @@
         "telemetry_helper": "541c5628e69bc72de230af0c29981c6c93e8251cb8bf6ca4ba59a06653a9906f",
         "system_helper": "bf4bfb15ed9b1c8de511097311dd6e7440b180b72e8b25dac041d916ca4e1cce",
         "matched_helper": "4950e81e813c5bbe26d834d2bb3705b8e440b16ae63bb9a73905ef003edb88c1",
-        "cargo_lock": "950f7691ba928d1970650054256b4b21b5fabb2c08251519f16fad2d2b08f26e",
+        "cargo_lock": "e3da50b91fdb4a7e5a4d3e901c8ffd2f6a6f1878d3ef4e78bc073a23c1d07b97",
         "rust_toolchain": "5e7517b95a2b4e810124f84091dd4a6e3f2192523fcac7b6d52abc7fc6aff91d",
         "cases": "7a0adcc963feebdd8095d54fbafd6f7cd6e20adffbb5663256678fa2e645aac1",
         "python_executable": "e314bd43fc9c17769c3bd276ca7aafa1462af1b2364a7c908a6cf82e60a92281",

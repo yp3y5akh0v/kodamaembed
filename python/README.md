@@ -1,6 +1,6 @@
 <h1><img src="https://raw.githubusercontent.com/yp3y5akh0v/kodamaembed/master/docs/assets/logo.svg" alt="KodamaEmbed" width="420"></h1>
 
-Text embeddings and reranking on CPUs and GPUs.
+Text embeddings and reranking on CPUs and GPUs
 
 ```text
 pip install kodamaembed

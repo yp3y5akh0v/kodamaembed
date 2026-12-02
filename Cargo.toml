@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.98"
 license = "Apache-2.0"
@@ -21,11 +21,11 @@ repository = "https://github.com/yp3y5akh0v/kodamaembed"
 ash = { version = "0.38", default-features = false, features = ["debug", "std"] }
 clap = { version = "4.6", features = ["derive"] }
 half = "=2.7.1"
-kodamaembed = { path = "crates/kodamaembed", version = "0.1.0" }
-kodamaembed-cpu = { path = "crates/kodamaembed-cpu", version = "0.1.0" }
-kodamaembed-cuda = { path = "crates/kodamaembed-cuda", version = "0.1.0" }
-kodamaembed-model = { path = "crates/kodamaembed-model", version = "0.1.0" }
-kodamaembed-vulkan = { path = "crates/kodamaembed-vulkan", version = "0.1.0" }
+kodamaembed = { path = "crates/kodamaembed", version = "0.2.0" }
+kodamaembed-cpu = { path = "crates/kodamaembed-cpu", version = "0.2.0" }
+kodamaembed-cuda = { path = "crates/kodamaembed-cuda", version = "0.2.0" }
+kodamaembed-model = { path = "crates/kodamaembed-model", version = "0.2.0" }
+kodamaembed-vulkan = { path = "crates/kodamaembed-vulkan", version = "0.2.0" }
 libc = "=0.2.186"
 libloading = "0.8"
 pyo3 = { version = "0.30", features = ["abi3-py311"] }

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Text embeddings and reranking for Python and Rust, on CPUs and GPUs.
+  Text embeddings and reranking for Python and Rust, on CPUs and GPUs
 </p>
 
 <p align="center">
@@ -56,7 +56,7 @@ unoptimized; the profile entry keeps the CPU kernels fast without
 
 ```toml
 [dependencies]
-kodamaembed = "0.1"
+kodamaembed = "0.2"
 
 [profile.dev.package.kodamaembed-cpu]
 opt-level = 3

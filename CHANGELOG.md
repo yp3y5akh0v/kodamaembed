@@ -3,6 +3,24 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- `ModelFile`, one of a model's files with its SHA-256, hashed once as the
+  file is read, and `build_from_files`, which loads files read that way: a
+  caller compares each hash before anything parses the files.
+
+### Changed
+
+- Models load faster on the processor: a file is hashed while it is read,
+  and the weights are prepared on the model's worker threads.
+- Fingerprints differ from those of 0.1.0, as they hash the engine's
+  sources; vectors and scores keep their bits. Quantized E5-large calibrates
+  once more on its first load.
+- `kodamaembed_model::Tensors` requires `Sync`, as backends read tensors
+  from several threads.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added
@@ -27,4 +45,5 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A build for `wasm32-unknown-unknown`, where models load from bytes and run
   on the calling thread.
 
+[0.2.0]: https://github.com/yp3y5akh0v/kodamaembed/releases/tag/v0.2.0
 [0.1.0]: https://github.com/yp3y5akh0v/kodamaembed/releases/tag/v0.1.0

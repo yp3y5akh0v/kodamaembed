@@ -310,7 +310,7 @@ returns. A kept shape holds about 2 MiB of GPU memory with a 24-layer model.
 
 ```toml
 [dependencies]
-kodamaembed = { version = "0.1", default-features = false }
+kodamaembed = { version = "0.2", default-features = false }
 ```
 
 Without the `download` feature the crate builds for `wasm32-unknown-unknown`.
