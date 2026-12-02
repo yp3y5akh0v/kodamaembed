@@ -1,11 +1,120 @@
-//! Owned model-artifact bytes, read only from an opened regular file.
+//! A model's files: their bytes, read only from an opened regular file, and their SHA-256.
 
+use crate::identity;
+use sha2::{Digest, Sha256};
 use std::{
+    borrow::Cow,
+    fmt,
     fs::File,
     io::{self, Read},
     path::Path,
 };
 
+/// Bytes read, then hashed, at a time.
+const PART: usize = 1 << 22;
+
+/// One of a model's files with its SHA-256, computed once: as [`ModelFile::read`] reads the
+/// file, or as [`ModelFile::from_bytes`] takes its contents.
+pub struct ModelFile<'a> {
+    bytes: Cow<'a, [u8]>,
+    sha256: [u8; 32],
+}
+
+impl<'a> ModelFile<'a> {
+    /// Reads the regular file at `path`, hashing each part while the next one is read.
+    pub fn read(path: impl AsRef<Path>) -> io::Result<ModelFile<'static>> {
+        let mut file = open_regular(path)?;
+        let length = usize::try_from(file.metadata()?.len())
+            .map_err(|_| io::Error::other("model artifact exceeds the address space"))?;
+        let mut bytes = vec![0; length];
+        let sha256 = read_hashing(&mut file, &mut bytes)?;
+        if file.read(&mut [0])? != 0 {
+            return Err(io::Error::other("model artifact grew while it was read"));
+        }
+        Ok(ModelFile {
+            bytes: Cow::Owned(bytes),
+            sha256,
+        })
+    }
+
+    /// Hashes `bytes`, the contents of a file held in memory.
+    pub fn from_bytes(bytes: &'a [u8]) -> Self {
+        Self {
+            bytes: Cow::Borrowed(bytes),
+            sha256: Sha256::digest(bytes).into(),
+        }
+    }
+
+    /// The file's contents.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// The SHA-256 of the contents in lowercase hex, as the Hugging Face hub and `sha256sum`
+    /// print it.
+    pub fn sha256(&self) -> String {
+        identity::hex(&self.sha256)
+    }
+
+    /// The contents and their SHA-256, borrowed from this file.
+    pub(crate) fn parts(&self) -> (Cow<'_, [u8]>, [u8; 32]) {
+        (Cow::Borrowed(&self.bytes), self.sha256)
+    }
+
+    /// The contents and their SHA-256.
+    pub(crate) fn into_parts(self) -> (Cow<'a, [u8]>, [u8; 32]) {
+        (self.bytes, self.sha256)
+    }
+}
+
+/// The size and the hash stand for the contents, which may be over a gigabyte.
+impl fmt::Debug for ModelFile<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ModelFile")
+            .field("len", &self.bytes.len())
+            .field("sha256", &self.sha256())
+            .finish()
+    }
+}
+
+/// Fills `bytes` from `file`; a second thread hashes each part as soon as it is filled.
+#[cfg(not(target_family = "wasm"))]
+fn read_hashing(file: &mut File, bytes: &mut [u8]) -> io::Result<[u8; 32]> {
+    let mut sha256 = [0; 32];
+    std::thread::scope(|scope| {
+        let (filled, arriving) = std::sync::mpsc::channel::<&[u8]>();
+        let digest = &mut sha256;
+        scope.spawn(move || {
+            let mut hash = Sha256::new();
+            for part in arriving {
+                hash.update(part);
+            }
+            *digest = hash.finalize().into();
+        });
+        for part in bytes.chunks_mut(PART) {
+            file.read_exact(part)?;
+            // A hashing thread that is gone has panicked, which the scope reports.
+            let _ = filled.send(part);
+        }
+        Ok::<_, io::Error>(())
+    })?;
+    Ok(sha256)
+}
+
+/// A wasm program starts no threads: each part is hashed before the next one is read.
+#[cfg(target_family = "wasm")]
+fn read_hashing(file: &mut File, bytes: &mut [u8]) -> io::Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    for part in bytes.chunks_mut(PART) {
+        file.read_exact(part)?;
+        hash.update(&*part);
+    }
+    Ok(hash.finalize().into())
+}
+
+/// A regular file's bytes, where nothing needs their hash.
+#[cfg(any(target_arch = "x86_64", test))]
 pub(crate) fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     let mut file = open_regular(path)?;
     let mut bytes = Vec::new();
@@ -54,6 +163,56 @@ mod tests {
             fs::write(&path, []).unwrap();
             assert!(read(&path).unwrap().is_empty());
         }
+    }
+
+    #[test]
+    fn a_model_file_is_hashed_as_it_is_read() {
+        let fixture = TempDir::new("model-file");
+        let path = fixture.path().join("model.safetensors");
+        // More than one part, and not a whole number of them.
+        let payload: Vec<u8> = (0..2 * PART + PART / 3)
+            .map(|index| (index % 251) as u8)
+            .collect();
+        fs::write(&path, &payload).unwrap();
+        let file = ModelFile::read(&path).unwrap();
+        assert!(file.bytes() == payload);
+        assert_eq!(
+            file.sha256(),
+            identity::hex(&Sha256::digest(&payload).into())
+        );
+        assert_eq!(file.sha256(), ModelFile::from_bytes(&payload).sha256());
+    }
+
+    #[test]
+    fn a_model_files_hash_is_lowercase_hex_as_the_hub_prints_it() {
+        assert_eq!(
+            ModelFile::from_bytes(b"abc").sha256(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let fixture = TempDir::new("model-file");
+        let path = fixture.path().join("config.json");
+        fs::write(&path, []).unwrap();
+        assert_eq!(
+            ModelFile::read(&path).unwrap().sha256(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+    }
+
+    #[test]
+    fn a_model_file_prints_its_size_and_hash_not_its_contents() {
+        assert_eq!(
+            format!("{:?}", ModelFile::from_bytes(b"abc")),
+            "ModelFile { len: 3, sha256: \
+             \"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\" }"
+        );
+    }
+
+    #[test]
+    fn a_model_file_is_read_only_from_a_regular_file() {
+        let fixture = TempDir::new("model-file");
+        let missing = ModelFile::read(fixture.path().join("config.json"));
+        assert_eq!(missing.err().unwrap().kind(), io::ErrorKind::NotFound);
+        assert!(ModelFile::read(fixture.path()).is_err());
     }
 
     #[test]

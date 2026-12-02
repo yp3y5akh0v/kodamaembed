@@ -18,6 +18,7 @@ method chooses where the files come from.
 | `build_from_hub(&hub, model)` | the cache a `Hub` names, online or offline |
 | `build_from_dir(dir, spec)` | a local directory with `config.json`, `tokenizer.json` and `model.safetensors` |
 | `build_from_bytes(config, tokenizer, weights, spec)` | the contents of those three files, held in memory |
+| `build_from_files(&config, &tokenizer, &weights, spec)` | those three files read as `ModelFile`s, each hashed once as it was read |
 
 | Option | Default |
 |---|---|
@@ -26,16 +27,21 @@ method chooses where the files come from.
 | `batch_tokens(usize)` | 16,384 |
 | `workers(CpuWorkers)` | the default pools |
 
-An embedder's `build_from_dir` and `build_from_bytes` take a `ModelSpec` with
-the prefixes, truncation and pooling of any BERT, XLM-R or MPNet checkpoint
-with GELU and absolute positions, or of a ModernBERT checkpoint with GELU, no
-biases and unscaled rotary positions, its configuration as transformers 4 or
-5 writes it; `EmbeddingModel::spec` gives a registered model's. A reranker's
-take the pairs' maximum length. A ModernBERT reranker scores through the head
-its configuration names: the `[CLS]` token or the mean, GELU or SiLU, and a
-dense layer without a bias. Weights are F32, or F16 or BF16, which widen to
-F32 exactly. The same files give the same vectors and fingerprint from a
-directory and from memory.
+An embedder's `build_from_dir`, `build_from_bytes` and `build_from_files` take
+a `ModelSpec` with the prefixes, truncation and pooling of any BERT, XLM-R or
+MPNet checkpoint with GELU and absolute positions, or of a ModernBERT
+checkpoint with GELU, no biases and unscaled rotary positions, its
+configuration as transformers 4 or 5 writes it; `EmbeddingModel::spec` gives a
+registered model's. A reranker's take the pairs' maximum length. A ModernBERT
+reranker scores through the head its configuration names: the `[CLS]` token
+or the mean, GELU or SiLU, and a dense layer without a bias. Weights are F32,
+or F16 or BF16, which widen to F32 exactly. The same files give the same
+vectors and fingerprint from a directory and from memory.
+
+`ModelFile::read(path)` reads one file and hashes it on a second thread while
+the rest arrives, and `ModelFile::from_bytes` hashes contents held in memory.
+`sha256()` is the hash in lowercase hex, to compare with the expected one
+before `build_from_files` parses anything.
 
 Embeddings are L2-normalized FP32 rows, pooled as the `ModelSpec` says: the
 mean of every token or the `[CLS]` token alone. Reranking returns raw

@@ -29,7 +29,9 @@ file is checked against its SHA-256. `Embedder::builder()` and
 `Reranker::builder()` set the device, precision, batch size and worker
 counts. Their `build_from_dir` loads a local checkpoint with `config.json`,
 `tokenizer.json` and an F32, F16 or BF16 `model.safetensors`, and
-`build_from_bytes` loads the same three files from memory.
+`build_from_bytes` loads the same three files from memory. `ModelFile::read`
+reads one of them and hashes it once, and `build_from_files` loads files read
+that way, so a caller can compare each SHA-256 before anything parses them.
 
 `Device::Auto` takes CUDA at compute capability 8.0 or newer, else a discrete
 Vulkan GPU, else the CPU. `Precision::Quantized` runs E5-large's centered

@@ -85,6 +85,7 @@ fn main() -> Result<(), kodamaembed::Error> {
 | Use another cache, or stay offline | `.build_from_hub(&Hub::new(dir).offline(true), model)` |
 | Load a local checkpoint | `.build_from_dir(dir, ModelSpec { .. })` |
 | Load a checkpoint held in memory | `.build_from_bytes(config, tokenizer, weights, ModelSpec { .. })` |
+| Check each file's SHA-256 before a checkpoint loads | `ModelFile::read(path)` and its `sha256()`, then `.build_from_files(&config, &tokenizer, &weights, ModelSpec { .. })` |
 | Embed or score a large input in ordered batches | `embed_passages_stream`, `embed_queries_stream`, `Reranker::score_stream` |
 | Stop such a run between batches | `embed_passages_until`, `embed_queries_until`, `Reranker::score_until` |
 | Serve several threads from one loaded model | a shared `&Embedder` or `Arc<Embedder>`; calls take turns batch by batch |

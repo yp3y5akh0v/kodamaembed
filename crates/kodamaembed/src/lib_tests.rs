@@ -591,6 +591,55 @@ fn a_reranker_loads_from_memory_as_from_its_directory() {
     );
 }
 
+/// The files of the model in `dir`, each read and hashed once.
+fn read_model(dir: &TempDir) -> [ModelFile<'static>; 3] {
+    MODEL_FILES.map(|name| ModelFile::read(dir.path().join(name)).unwrap())
+}
+
+#[test]
+fn an_embedder_loads_from_read_files_as_from_its_directory() {
+    let spec = ModelSpec {
+        passage_prefix: "a ",
+        query_prefix: "b ",
+        max_length: 8,
+        pooling: Pooling::Mean,
+    };
+    let dir = write_model(&tiny_model_files(false));
+    let [config, tokenizer, weights] = read_model(&dir);
+    let builder = Embedder::builder().device(Device::Cpu).batch_tokens(16);
+    let from_dir = builder.build_from_dir(dir.path(), spec).unwrap();
+    let from_files = builder
+        .build_from_files(&config, &tokenizer, &weights, spec)
+        .unwrap();
+    assert_eq!(from_files.fingerprint(), from_dir.fingerprint());
+    let texts = ["a b", "c"];
+    let (files, directory) = (
+        from_files.embed_passages(&texts).unwrap(),
+        from_dir.embed_passages(&texts).unwrap(),
+    );
+    assert_eq!(files.len(), texts.len());
+    for (files, directory) in files.iter().zip(&directory) {
+        assert_same_bits(files, directory);
+    }
+}
+
+#[test]
+fn a_reranker_loads_from_read_files_as_from_its_directory() {
+    let dir = write_model(&tiny_model_files(true));
+    let [config, tokenizer, weights] = read_model(&dir);
+    let builder = Reranker::builder().device(Device::Cpu).batch_tokens(16);
+    let from_dir = builder.build_from_dir(dir.path(), 8).unwrap();
+    let from_files = builder
+        .build_from_files(&config, &tokenizer, &weights, 8)
+        .unwrap();
+    assert_eq!(from_files.fingerprint(), from_dir.fingerprint());
+    let passages = ["b", "c a", "a b c"];
+    assert_same_bits(
+        &from_files.score("a", &passages).unwrap(),
+        &from_dir.score("a", &passages).unwrap(),
+    );
+}
+
 #[test]
 fn a_broken_file_in_memory_is_refused_as_in_its_directory() {
     let spec = ModelSpec {

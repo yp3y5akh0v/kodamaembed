@@ -40,6 +40,7 @@ mod registry;
 mod test_support;
 mod tokenizing;
 
+pub use artifact_io::ModelFile;
 pub use cpu_workers::CpuWorkers;
 pub use hub::Hub;
 #[cfg(feature = "download")]
@@ -865,24 +866,26 @@ enum Artifact<'a> {
     },
     /// The caller's bytes.
     Bytes(&'a [u8]),
+    /// A file the caller read, hashed as it was.
+    Hashed(&'a ModelFile<'a>),
 }
 
 impl<'a> Artifact<'a> {
     /// The bytes and their SHA-256, compared with a pinned hash before anything parses them.
     fn read(self) -> Result<(Cow<'a, [u8]>, [u8; 32]), String> {
         match self {
-            Self::Bytes(bytes) => Ok((Cow::Borrowed(bytes), Sha256::digest(bytes).into())),
+            Self::Bytes(bytes) => Ok(ModelFile::from_bytes(bytes).into_parts()),
+            Self::Hashed(file) => Ok(file.parts()),
             Self::File { path, pinned } => {
-                let bytes =
-                    artifact_io::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-                let digest: [u8; 32] = Sha256::digest(&bytes).into();
+                let file =
+                    ModelFile::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
                 if let Some(pinned) = pinned {
-                    let actual = identity::hex(&digest);
+                    let actual = file.sha256();
                     if actual != pinned {
                         return Err(registry::mismatch(&path, &actual, pinned));
                     }
                 }
-                Ok((Cow::Owned(bytes), digest))
+                Ok(file.into_parts())
             }
         }
     }
@@ -1485,6 +1488,19 @@ impl EmbedderBuilder {
         self.load(plan, [config, tokenizer, weights].map(Artifact::Bytes))
     }
 
+    /// Like [`Self::build_from_bytes`], from files read as [`ModelFile`]s: their SHA-256,
+    /// which the caller may have compared with the one it expects, is not computed again.
+    pub fn build_from_files(
+        self,
+        config: &ModelFile<'_>,
+        tokenizer: &ModelFile<'_>,
+        weights: &ModelFile<'_>,
+        spec: ModelSpec<'_>,
+    ) -> Result<Embedder, Error> {
+        let plan = self.plan(spec, None)?;
+        self.load(plan, [config, tokenizer, weights].map(Artifact::Hashed))
+    }
+
     /// Resolves the settings before any file is read: settings that conflict download nothing.
     fn plan<'a>(&self, spec: ModelSpec<'a>, pinned: Option<[&str; 3]>) -> Result<Plan<'a>, Error> {
         if let Some(workers) = self.workers {
@@ -1675,6 +1691,23 @@ impl RerankerBuilder {
         self.load(
             device,
             [config, tokenizer, weights].map(Artifact::Bytes),
+            max_length,
+        )
+    }
+
+    /// Like [`Self::build_from_bytes`], from files read as [`ModelFile`]s, as
+    /// [`EmbedderBuilder::build_from_files`].
+    pub fn build_from_files(
+        self,
+        config: &ModelFile<'_>,
+        tokenizer: &ModelFile<'_>,
+        weights: &ModelFile<'_>,
+        max_length: usize,
+    ) -> Result<Reranker, Error> {
+        let device = self.plan()?;
+        self.load(
+            device,
+            [config, tokenizer, weights].map(Artifact::Hashed),
             max_length,
         )
     }
