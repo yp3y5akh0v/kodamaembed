@@ -628,6 +628,16 @@ impl Layer {
     }
 }
 
+/// Every layer, built on the current pool. Whichever layer fails first in time, the error is
+/// that of the first failing layer in order, as when one thread built them.
+fn load_layers<L: Send>(
+    count: usize,
+    build: impl Fn(usize) -> Result<L, EncoderError> + Sync + Send,
+) -> Result<Vec<L>, EncoderError> {
+    let built: Vec<_> = (0..count).into_par_iter().map(build).collect();
+    built.into_iter().collect()
+}
+
 impl Bert {
     fn load(shape: &Shape, tensors: &dyn Tensors) -> Result<Self, EncoderError> {
         let (h, i) = (shape.hidden, shape.intermediate);
@@ -652,12 +662,11 @@ impl Bert {
             )?,
             norm: norm("embeddings.LayerNorm")?,
         };
-        let mut layers: Vec<Layer> = Vec::with_capacity(shape.layers);
-        for layer in 0..shape.layers {
+        let layers = load_layers(shape.layers, |layer| {
             let at = |suffix: &str| format!("encoder.layer.{layer}.{suffix}");
             let (qkv_weights, qkv_bias) =
                 fused_qkv(tensors, shape, layer).map_err(EncoderError::Weights)?;
-            layers.push(Layer {
+            Ok(Layer {
                 qkv: Projection::new(&qkv_weights, 3 * h, h),
                 qkv_bias,
                 key_centers: None,
@@ -669,8 +678,8 @@ impl Bert {
                 down: Projection::new(&get(&at("output.dense.weight"), h * i)?, h, i),
                 down_bias: get(&at("output.dense.bias"), h)?,
                 norm2: norm(&at("output.LayerNorm"))?,
-            });
-        }
+            })
+        })?;
         Ok(Self {
             embeddings,
             layers,
@@ -712,8 +721,7 @@ impl Modern {
         };
         let word = get("embeddings.tok_embeddings.weight", shape.vocab * h)?;
         let embedding_norm = norm("embeddings.norm")?;
-        let mut layers: Vec<ModernLayer> = Vec::with_capacity(shape.layers);
-        for layer in 0..shape.layers {
+        let layers = load_layers(shape.layers, |layer| {
             let at = |suffix: &str| format!("layers.{layer}.{suffix}");
             let attention_norm = match layer {
                 0 => None,
@@ -724,7 +732,7 @@ impl Modern {
             let feed_forward_norm = norm(&at("mlp_norm"))?;
             let up = get(&at("mlp.Wi.weight"), 2 * inner * h)?;
             let (inputs, gates) = up.split_at(inner * h);
-            layers.push(ModernLayer {
+            Ok(ModernLayer {
                 attention_norm,
                 qkv,
                 out,
@@ -732,8 +740,8 @@ impl Modern {
                 inputs: PackedWeight::new(inputs, inner, h),
                 gates: PackedWeight::new(gates, inner, h),
                 down: PackedWeight::new(&get(&at("mlp.Wo.weight"), h * inner)?, h, inner),
-            });
-        }
+            })
+        })?;
         let final_norm = norm("final_norm")?;
         let (head, positions) = (h / shape.heads, max_tokens.min(shape.max_sequence_len()));
         let turns = |theta: f32| Turns(Rotary::turns(theta, head, positions));
@@ -1050,9 +1058,19 @@ impl Encoder {
         tensors: &dyn Tensors,
         precision: CpuPrecision,
     ) -> Result<Self, EncoderError> {
+        Self::check(kernel, shape, output, precision)?;
+        Self::load(kernel, shape, output, max_tokens, tensors, precision, None)
+    }
+
+    /// The shape's own limits, then what `precision` requires of the kernel, shape and output.
+    fn check(
+        kernel: Kernel,
+        shape: Shape,
+        output: Output,
+        precision: CpuPrecision,
+    ) -> Result<(), EncoderError> {
         shape.validate().map_err(EncoderError::Unsupported)?;
-        precision.validate(kernel, shape, output)?;
-        Self::load(kernel, shape, output, max_tokens, tensors, precision)
+        precision.validate(kernel, shape, output)
     }
 
     /// [`Self::new_with_precision`] without the shape check, so centered tests run fewer layers.
@@ -1066,9 +1084,10 @@ impl Encoder {
         precision: CpuPrecision,
     ) -> Result<Self, EncoderError> {
         shape.validate().map_err(EncoderError::Unsupported)?;
-        Self::load(kernel, shape, output, max_tokens, tensors, precision)
+        Self::load(kernel, shape, output, max_tokens, tensors, precision, None)
     }
 
+    /// Loads on `pool`, the encoder's own workers, else on the shared ones.
     fn load(
         kernel: Kernel,
         shape: Shape,
@@ -1076,6 +1095,7 @@ impl Encoder {
         max_tokens: usize,
         tensors: &dyn Tensors,
         precision: CpuPrecision,
+        pool: Option<Workers>,
     ) -> Result<Self, EncoderError> {
         if !kernel.is_supported() {
             return Err(EncoderError::Unsupported(format!(
@@ -1110,12 +1130,12 @@ impl Encoder {
             tensor_len(&[columns.div_ceil(NR), NR, depth]).map_err(EncoderError::Unsupported)?;
         }
         let work = Workspace::new(&shape, max_tokens)?;
-        let family = match rotary {
-            Some(rotary) => {
-                Family::Modern(Box::new(Modern::load(&shape, rotary, max_tokens, tensors)?))
-            }
-            None => Family::Bert(Box::new(Bert::load(&shape, tensors)?)),
-        };
+        let workers = pool.as_ref().unwrap_or_else(|| &POOL);
+        let family = workers.install(|| match rotary {
+            Some(rotary) => Modern::load(&shape, rotary, max_tokens, tensors)
+                .map(|modern| Family::Modern(Box::new(modern))),
+            None => Bert::load(&shape, tensors).map(|bert| Family::Bert(Box::new(bert))),
+        })?;
         let get =
             |name: &str, len: usize| tensor(tensors, name, len).map_err(EncoderError::Weights);
         let finish = match output {
@@ -1149,7 +1169,7 @@ impl Encoder {
             }
         };
         Ok(Self {
-            pool: None,
+            pool,
             precision,
             statics: false,
             half_residual: false,
@@ -1179,12 +1199,18 @@ impl Encoder {
                 rayon::max_num_threads()
             )));
         }
-        let mut encoder =
-            Self::new_with_precision(kernel, shape, output, max_tokens, tensors, precision)?;
-        encoder.pool = Some(
-            crate::worker_pool("kodamaembed-cpu-bounded", workers.get())
-                .map_err(|e| EncoderError::Unsupported(format!("CPU worker pool: {e}")))?,
-        );
+        Self::check(kernel, shape, output, precision)?;
+        let pool = crate::worker_pool("kodamaembed-cpu-bounded", workers.get())
+            .map_err(|e| EncoderError::Unsupported(format!("CPU worker pool: {e}")))?;
+        let encoder = Self::load(
+            kernel,
+            shape,
+            output,
+            max_tokens,
+            tensors,
+            precision,
+            Some(pool),
+        )?;
         if encoder.threads() != workers.get() {
             return Err(EncoderError::Unsupported(
                 "CPU worker pool did not honor the requested count".into(),
@@ -1652,9 +1678,9 @@ mod worker_budget_tests {
         }
     }
 
-    fn encoder(output: Output, workers: Option<NonZeroUsize>) -> Encoder {
-        let shape = Shape {
-            layers: 1,
+    fn shape(layers: usize) -> Shape {
+        Shape {
+            layers,
             hidden: 32,
             heads: 4,
             intermediate: 64,
@@ -1663,21 +1689,98 @@ mod worker_budget_tests {
             type_vocab: 2,
             eps: 1e-5,
             positions: Positions::Sequential,
-        };
+        }
+    }
+
+    fn encoder(output: Output, workers: Option<NonZeroUsize>) -> Encoder {
         let capacity = 2 * SHORT_TOKENS;
         match workers {
             Some(workers) => Encoder::new_with_precision_and_workers(
                 Kernel::Portable,
-                shape,
+                shape(1),
                 output,
                 capacity,
                 &Weights,
                 CpuPrecision::Fp32,
                 workers,
             ),
-            None => Encoder::new(Kernel::Portable, shape, output, capacity, &Weights),
+            None => Encoder::new(Kernel::Portable, shape(1), output, capacity, &Weights),
         }
         .unwrap()
+    }
+
+    /// Eight layers of `weights` loaded for four workers.
+    fn loaded(weights: &dyn Tensors) -> Result<Encoder, EncoderError> {
+        Encoder::new_with_precision_and_workers(
+            Kernel::Portable,
+            shape(8),
+            Output::Embedding(Pooling::Mean),
+            2 * SHORT_TOKENS,
+            weights,
+            CpuPrecision::Fp32,
+            NonZeroUsize::new(4).unwrap(),
+        )
+    }
+
+    /// [`Weights`] that note the thread of each layer read, slow enough for an idle worker to
+    /// start on the next layer.
+    #[derive(Default)]
+    struct Watched(std::sync::Mutex<Vec<String>>);
+
+    impl Tensors for Watched {
+        fn get(&self, name: &str, len: usize) -> Result<Vec<f32>, String> {
+            if name.starts_with("encoder.layer.") {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                let reader = std::thread::current().name().unwrap_or_default().to_owned();
+                self.0.lock().unwrap().push(reader);
+            }
+            Weights.get(name, len)
+        }
+    }
+
+    #[test]
+    fn layers_load_on_the_encoders_own_workers() {
+        let watched = Watched::default();
+        loaded(&watched).unwrap();
+        let mut readers = watched.0.into_inner().unwrap();
+        assert!(
+            readers
+                .iter()
+                .all(|reader| reader.starts_with("kodamaembed-cpu-bounded-")),
+            "{readers:?}"
+        );
+        readers.sort_unstable();
+        readers.dedup();
+        assert!(readers.len() > 1, "one worker loaded every layer");
+    }
+
+    /// [`Weights`] whose layers from this one on lack a bias; the first of them answers last.
+    struct Incomplete(usize);
+
+    impl Tensors for Incomplete {
+        fn get(&self, name: &str, len: usize) -> Result<Vec<f32>, String> {
+            let layer = name
+                .strip_prefix("encoder.layer.")
+                .and_then(|rest| rest.split('.').next()?.parse::<usize>().ok());
+            match layer {
+                Some(layer) if layer >= self.0 && name.ends_with(".output.dense.bias") => {
+                    if layer == self.0 {
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                    }
+                    Err(format!("{name} is missing"))
+                }
+                _ => Weights.get(name, len),
+            }
+        }
+    }
+
+    #[test]
+    fn a_load_reports_the_first_layer_that_fails_whichever_fails_first() {
+        let failure = loaded(&Incomplete(2)).err().unwrap();
+        assert_eq!(
+            failure.to_string(),
+            "weights: encoder.layer.2.attention.output.dense.bias is missing"
+        );
     }
 
     const OUTPUTS: [Output; 3] = [

@@ -411,8 +411,9 @@ pub struct Profile {
     pub milliseconds: [f64; STAGES.len()],
 }
 
-/// FP32 checkpoint tensors by name, with the expected element count.
-pub trait Tensors {
+/// FP32 checkpoint tensors by name, with the expected element count; a backend may read
+/// several at once from its worker threads.
+pub trait Tensors: Sync {
     fn get(&self, name: &str, len: usize) -> Result<Vec<f32>, String>;
 }
 
