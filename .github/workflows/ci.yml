@@ -1,8 +1,23 @@
 name: checks
+# A push that changes only documents, pictures, issue forms or the funding file starts nothing
+# here. The files workflow checks every public file on every push, and the documents workflow
+# runs the test that reads documents.
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/assets/**'
+      - 'paper/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/assets/**'
+      - 'paper/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
 permissions:
   contents: read
 concurrency:

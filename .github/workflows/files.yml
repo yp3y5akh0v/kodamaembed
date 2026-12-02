@@ -1,0 +1,24 @@
+name: files
+# The public file allowlist and the secret patterns, on every push: the checks workflow, which
+# runs them too, skips a push that changes only documents and pictures.
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check public file contents
+        shell: pwsh
+        run: |
+          ./scripts/test-release.ps1
+          ./scripts/check-release.ps1
